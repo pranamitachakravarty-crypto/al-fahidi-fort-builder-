@@ -173,6 +173,8 @@ const QUIZ = [
 ];
 const SLOTS = [[.2,.25],[.8,.25],[.8,.8],[.2,.8],[.5,.85],[.5,.2],[.9,.55],[.1,.55]];   // keyboard placement spots
 const MAX_PIECES = 8;
+let busyUntil = 0;   // the picture and table are redrawn only while something changes or animates (saves battery on phones)
+const poke = (ms = 1600) => { busyUntil = Math.max(busyUntil, performance.now() + ms); };
 
 const screen = document.getElementById("screen"), sctx = screen.getContext("2d");
 const table = document.getElementById("table"), tctx = table.getContext("2d");
@@ -223,7 +225,7 @@ function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 function drawTower(p, now) {
   const img = IMG[(material === "inland" ? "in_" : "") + p.type], g = ground(p.u, p.v), H = screen.height;
   const rise = Math.min(1, (now - p.born) / 450);            // tower grows out of the sand
-  const h = H * 0.30 * g.s, w = h * img.width / img.height;
+  const h = H * 0.23 * g.s, w = h * img.width / img.height;
   const shown = h * (0.15 + 0.85 * easeOut(rise));
   sctx.drawImage(img, 0, img.height * (1 - shown / h), img.width, img.height * shown / h,
                  g.x - w / 2, g.y + h * 0.08 - shown, w, shown);
@@ -231,7 +233,7 @@ function drawTower(p, now) {
 
 function drawWall(a, b, outward) {
   const A = ground(a.u, a.v), B = ground(b.u, b.v), H = screen.height;
-  const hA = H * 0.17 * A.s, hB = H * 0.17 * B.s, s = (A.s + B.s) / 2;
+  const hA = H * 0.13 * A.s, hB = H * 0.13 * B.s, s = (A.s + B.s) / 2;
   // light comes from the upper left (far-left in table space): faces pointing that way are brighter
   const shade = 0.12 + 0.34 * (1 + (outward.u * 0.6 + outward.v * 0.8)) / 2;
   sctx.save();
@@ -250,27 +252,27 @@ function drawWall(a, b, outward) {
   sctx.strokeStyle = "rgba(60,32,12,.55)"; sctx.lineWidth = 3 * s;
   sctx.beginPath(); sctx.moveTo(A.x, A.y); sctx.lineTo(B.x, B.y); sctx.stroke();
   // pointed merlons along the parapet
-  const len = Math.hypot(B.x - A.x, B.y - A.y), n = Math.max(2, Math.floor(len / (34 * s)));
+  const len = Math.hypot(B.x - A.x, B.y - A.y), n = Math.max(2, Math.floor(len / (28 * s)));
   const P = (t, k = 1) => ({ x: A.x + (B.x - A.x) * t, y: (A.y - hA * k) + ((B.y - hB * k) - (A.y - hA * k)) * t, s: A.s + (B.s - A.s) * t });
   for (let i = 0; i < n; i++) {
     const p0 = P((i + 0.15) / n), p1 = P((i + 0.85) / n), pm = P((i + 0.5) / n);
-    sctx.beginPath(); sctx.moveTo(p0.x, p0.y); sctx.lineTo(pm.x, pm.y - 26 * pm.s); sctx.lineTo(p1.x, p1.y); sctx.closePath();
+    sctx.beginPath(); sctx.moveTo(p0.x, p0.y); sctx.lineTo(pm.x, pm.y - 20 * pm.s); sctx.lineTo(p1.x, p1.y); sctx.closePath();
     sctx.fillStyle = material === "inland" ? inlandPattern : wallPattern; sctx.fill();
     sctx.fillStyle = `rgba(60,30,10,${shade * 0.7})`; sctx.fill();
   }
   // beam ends (mangrove poles) just under the parapet
   sctx.fillStyle = "#5A3A22";
-  for (let i = 1; i < n; i += 2) { const q = P(i / n, 0.82); sctx.beginPath(); sctx.arc(q.x, q.y, 5 * q.s, 0, Math.PI * 2); sctx.fill(); }
+  for (let i = 1; i < n; i += 2) { const q = P(i / n, 0.82); sctx.beginPath(); sctx.arc(q.x, q.y, 4 * q.s, 0, Math.PI * 2); sctx.fill(); }
   sctx.restore();
 }
 
 function drawOasis(h, C, now) {
   const pts = h.map(p => ground(p.u, p.v));
   const minX = Math.min(...pts.map(p => p.x)), maxX = Math.max(...pts.map(p => p.x));
-  const w = Math.min((maxX - minX) * 0.62, screen.width * 0.42), img = IMG.oasis, hgt = w * img.height / img.width;
+  const w = Math.min((maxX - minX) * 0.78, screen.width * 0.5), img = IMG.oasis, hgt = w * img.height / img.width;
   const t = Math.min(1, (now - oasisBorn) / 1200), sc = 0.7 + 0.3 * easeOut(t);
   sctx.save(); sctx.globalAlpha = easeOut(t);
-  sctx.drawImage(img, C.x - w * sc / 2, C.y - hgt * sc * 0.62, w * sc, hgt * sc);
+  sctx.drawImage(img, C.x - w * sc / 2, C.y - hgt * sc * 0.76, w * sc, hgt * sc);
   sctx.restore();
 }
 
@@ -360,6 +362,7 @@ function addPiece(type, u, v) {
   update();
 }
 function update() {
+  poke();
   const st = fortState(pieces), n = pieces.length;
   let msg;
   if (n === 0) msg = "Start by placing a tower.";
@@ -370,7 +373,7 @@ function update() {
   else msg = "Fort complete!";
   if (st.inside) msg += ` ${st.inside} tower${st.inside > 1 ? "s are" : " is"} inside the courtyard, not on the wall.`;
   statusEl.textContent = msg;
-  if (st.done && !wasClosedDone) confettiFrom = performance.now();
+  if (st.done && !wasClosedDone) { confettiFrom = performance.now(); poke(3200); }
   if (st.done && !wasClosedDone) setCaption("The walls are closed and guarded: protected ground can be watered and planted, so an oasis grows inside.");
   wasClosedDone = st.done;
   winEl.classList.toggle("show", st.done);
@@ -383,6 +386,7 @@ function tableUV(e) {
     inside: e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom };
 }
 function select(type) {
+  poke();
   selected = selected === type ? null : type;
   document.querySelectorAll(".toy").forEach(b => b.classList.toggle("sel", b.dataset.type === selected));
 }
@@ -428,7 +432,7 @@ document.getElementById("reset").onclick = () => {
 };
 
 document.querySelectorAll("[data-mat]").forEach(b => b.onclick = () => {
-  material = b.dataset.mat;
+  material = b.dataset.mat; poke();
   document.querySelectorAll("[data-mat]").forEach(x => x.setAttribute("aria-pressed", x === b));
   setCaption(MAT_CAPTIONS[material]);
 });
@@ -438,7 +442,7 @@ function buildExtras() {   // timeline and quiz are always available, folded beh
   ERAS.forEach((e, i) => {
     const b = document.createElement("button"); b.className = "chip"; b.textContent = e.y; b.setAttribute("aria-pressed", "false");
     b.onclick = () => {
-      era = i; document.getElementById("eraText").textContent = e.t; setCaption(e.t);
+      era = i; poke(); document.getElementById("eraText").textContent = e.t; setCaption(e.t);
       eras.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x === b));
     };
     eras.appendChild(b);
@@ -484,6 +488,8 @@ function tint(img) {
   x.putImageData(d, 0, 0); return c;
 }
 
+
+
 // --- boot ---------------------------------------------------------------
 Promise.all(Object.entries(SRC).map(([k, s]) => new Promise((res, rej) => {
   const i = new Image(); i.onload = () => { IMG[k] = i; res(); }; i.onerror = () => rej(new Error("Could not load " + s)); i.src = s;
@@ -494,7 +500,8 @@ Promise.all(Object.entries(SRC).map(([k, s]) => new Promise((res, rej) => {
   for (const k of ["round", "square", "gate", "wall"]) IMG["in_" + k] = tint(IMG[k]);
   inlandPattern = sctx.createPattern(IMG.in_wall, "repeat");
   inlandPattern.setTransform(new DOMMatrix().scale(0.3));
-  (function loop(now) { drawScreen(now); drawTable(); requestAnimationFrame(loop); })(performance.now());
+  poke();
+  (function loop(now) { if (now < busyUntil || drag) { drawScreen(now); drawTable(); } requestAnimationFrame(loop); })(performance.now());
 }).catch(err => { captionEl.textContent = err.message; });
 </script>
 </body>
