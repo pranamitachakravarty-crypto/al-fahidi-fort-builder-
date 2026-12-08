@@ -12,6 +12,7 @@
   .wrap { max-width: 900px; margin: 0 auto; padding: 12px; }
   h1 { font-size: 1.35rem; margin: 4px 0 8px; color: var(--sand); letter-spacing: .02em; }
   h2 { font-size: 1rem; margin: 12px 0 6px; color: var(--sand); }
+  .bar + .help { margin-top:16px; }
   .help { background:#261d15; border-radius:10px; padding:4px 14px 10px; margin-bottom:12px; font-size:.92rem; line-height:1.45; }
   .help summary { cursor:pointer; padding:8px 0; color:var(--sand); font-weight:bold; }
   .help ol { margin:0; padding-left: 1.3em; }
@@ -85,7 +86,7 @@
 
   <div class="screen">
     <canvas id="screen" width="1536" height="1024" role="img" aria-label="Desert landscape where your fort is built"></canvas>
-    <div class="win" id="win" role="status">Well done! You have built yourself a fort. Enjoy the oasis!<br><button id="toAfter">See its history and take the challenge &darr;</button></div>
+    <div class="win" id="win" role="status">Well done! You have built yourself a fort. Enjoy the oasis!<br><button id="toAfter">Take the builder&rsquo;s challenge &darr;</button></div>
     <div class="caption" id="caption" aria-live="polite">Place a tower on the table to begin building.</div>
   </div>
 
@@ -108,14 +109,17 @@
     <button class="reset" id="reset">Clear the table</button>
   </div>
 
-  <section class="after" id="after" hidden>
-    <h2>The fort through time</h2>
+  <details class="help" id="timeline">
+    <summary>The fort through time</summary>
     <div class="eras" id="eras"></div>
-    <p class="era-text" id="eraText">Pick a date to see what your fort would have been used for.</p>
-    <h2>Builder's challenge</h2>
+    <p class="era-text" id="eraText">Pick a date to see what the fort was used for. Finish a fort first to see the light change with each era.</p>
+  </details>
+
+  <details class="help" id="challenge">
+    <summary>Builder's challenge (quiz)</summary>
     <div id="quiz"></div>
     <div class="score" id="score" aria-live="polite"></div>
-  </section>
+  </details>
 </div>
 <img id="ghost" alt="">
 
@@ -176,7 +180,7 @@ const winEl = document.getElementById("win"), ghost = document.getElementById("g
 let pieces = [];        // {type, u, v, born}
 let captionIdx = 0, seenTypes = new Set(), oasisBorn = 0, wasDone = false, wasClosedDone = false;
 let drag = null, selected = null, wallPattern = null, inlandPattern = null;
-let material = "coast", era = null, unlocked = false, confettiFrom = 0, answered = 0, correct = 0;
+let material = "coast", era = null, confettiFrom = 0, answered = 0, correct = 0;
 
 // --- geometry -----------------------------------------------------------
 function cross(o, a, b) { return (a.u - o.u) * (b.v - o.v) - (a.v - o.v) * (b.u - o.u); }
@@ -365,7 +369,7 @@ function update() {
   else msg = "Fort complete!";
   if (st.inside) msg += ` ${st.inside} tower${st.inside > 1 ? "s are" : " is"} inside the courtyard, not on the wall.`;
   statusEl.textContent = msg;
-  if (st.done && !wasClosedDone) { confettiFrom = performance.now(); unlock(); }
+  if (st.done && !wasClosedDone) confettiFrom = performance.now();
   if (st.done && !wasClosedDone) setCaption("The walls are closed and guarded: protected ground can be watered and planted, so an oasis grows inside.");
   wasClosedDone = st.done;
   winEl.classList.toggle("show", st.done);
@@ -428,10 +432,7 @@ document.querySelectorAll("[data-mat]").forEach(b => b.onclick = () => {
   setCaption(MAT_CAPTIONS[material]);
 });
 
-function unlock() {
-  if (unlocked) return;
-  unlocked = true;
-  document.getElementById("after").hidden = false;
+function buildExtras() {   // timeline and quiz are always available, folded behind their buttons
   const eras = document.getElementById("eras");
   ERAS.forEach((e, i) => {
     const b = document.createElement("button"); b.className = "chip"; b.textContent = e.y; b.setAttribute("aria-pressed", "false");
@@ -464,7 +465,11 @@ function unlock() {
   });
 }
 
-document.getElementById("toAfter").onclick = () => document.getElementById("after").scrollIntoView({ behavior: "smooth", block: "start" });
+document.getElementById("toAfter").onclick = () => {
+  const c = document.getElementById("challenge"); c.open = true;
+  c.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+buildExtras();
 // on phones, keep the instructions folded so the game fits on screen
 if (innerWidth < 600) document.querySelector(".help").removeAttribute("open");
 

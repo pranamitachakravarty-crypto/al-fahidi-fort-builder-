@@ -21,7 +21,7 @@ def build_game() -> str:
 
 
 st.set_page_config(page_title="Al Fahidi Fort Builder", page_icon="🏰", layout="centered")
-components.html(build_game(), height=2600, scrolling=False)  # tall enough for the quiz on phones; no inner scrollbar
+components.html(build_game(), height=3000, scrolling=False)  # tall enough with every section unfolded; no inner scrollbar
 
 with st.expander("About this model"):
     st.markdown(
